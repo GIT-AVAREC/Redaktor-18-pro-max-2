@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1e060c">
+<title>НОВЫЙ HTML РЕДАКТОР</title>
+<style>
+  :root {
+    --bg: #140409;
+    --panel: rgba(42, 10, 20, 0.9);
+    --panel-2: rgba(58, 14, 28, 0.95);
+    --border: rgba(232, 194, 122, 0.28);
+    --gold: #e8c27a;
+    --gold-bright: #ffe6b3;
+    --burgundy: #7a1630;
+    --text: #fff8fa;
+    --muted: rgba(255, 232, 238, 0.74);
+    --ok: #5be39d;
+    --warn: #ffbe55;
+    --red-dot: #ff2a55;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100dvh;
+    background: radial-gradient(circle at 50% 0%, #3b0b18 0%, var(--bg) 72%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  /* Top Bar */
+  .topbar {
+    margin: 0 10px 8px;
+    padding: 8px 10px;
+    border-radius: 18px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--gold-bright);
+    letter-spacing: 0.3px;
+  }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(91, 227, 157, 0.14);
+    border: 1px solid rgba(91, 227, 157, 0.35);
+    color: var(--ok);
+  }
+  .status-pill.warn {
+    background: rgba(255, 190, 85, 0.16);
+    border-color: rgba(255, 190, 85, 0.45);
+    color: var(--warn);
+  }
+
+  .actions-bar {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    align-items: center;
+  }
+  .actions-bar::-webkit-scrollbar { display: none; }
+
+  .btn {
+    position: relative;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn.gold {
+    background: linear-gradient(135deg, #961d39, #5e0e22);
+    border-color: var(--gold);
+    color: var(--gold-bright);
+  }
+  .btn.danger {
+    background: rgba(255, 59, 92, 0.18);
+    border-color: rgba(255, 107, 136, 0.45);
+    color: #ffc4d0;
+  }
+
+  /* Red Update Dot on Update Button */
+  .update-dot {
+    display: none;
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--red-dot);
+    box-shadow: 0 0 10px var(--red-dot);
+    border: 1.5px solid #fff;
+  }
+  .update-dot.active { display: block; }
+
+  /* Mode Switcher */
+  .mode-bar {
+    margin: 0 10px 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .mode-btn {
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--muted);
+    border-radius: 14px;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, #871832, #4d0b1b);
+    border-color: var(--gold);
+    color: var(--gold-bright);
+  }
+
+  /* Main Workspace */
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    margin: 0 10px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Code View */
+  #codeView {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .code-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  #codeInput {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: rgba(10, 2, 5, 0.88);
+    color: #ffe9c8;
+    padding: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    outline: none;
+  }
+  .keybar {
+    padding: 7px 8px;
+    border-radius: 15px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .keybar::-webkit-scrollbar { display: none; }
+  .kbtn {
+    border: 1px solid rgba(232, 194, 122, 0.25);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--gold-bright);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* Interactive 100% Page Editor View */
+  #pageEditView {
+    flex: 1;
+    min-height: 0;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .page-edit-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 10px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .page-edit-bar input[type="color"] {
+    width: 34px;
+    height: 28px;
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    background: none;
+    padding: 0;
+  }
+  .page-frame-box {
+    flex: 1;
+    min-height: 0;
+    border-radius: 18px;
+    border: 1.5px solid rgba(232, 194, 122, 0.35);
+    overflow: hidden;
+    background: #fff;
+  }
+  #livePageFrame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  /* Modals */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1600;
+    background: rgba(5, 1, 3, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-card {
+    width: min(100%, 520px);
+    max-height: 88dvh;
+    overflow-y: auto;
+    background: #240811;
+    border: 1px solid var(--gold);
+    border-radius: 22px;
+    padding: 16px;
+    display: grid;
+    gap: 10px;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-card input[type="text"],
+  .modal-card input[type="password"],
+  .modal-card input[type="range"],
+  .modal-card select,
+  .modal-card textarea {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.42);
+    color: var(--text);
+    padding: 9px 11px;
+    font-size: 13px;
+    outline: none;
+  }
+  .modal-card textarea {
+    min-height: 150px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+  }
+
+  /* Photo Studio Canvas */
+  .photo-stage-wrap {
+    background: #0d0306;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 220px;
+  }
+  #photoCanvas {
+    max-width: 100%;
+    max-height: 300px;
+    border-radius: 12px;
+    display: block;
+  }
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  /* Drawing Board */
+  .draw-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1800;
+    background: #140409;
+    display: none;
+    flex-direction: column;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .draw-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .draw-canvas-wrap {
+    flex: 1;
+    min-height: 0;
+    border-radius: 18px;
+    border: 1.5px solid rgba(232, 194, 122, 0.35);
+    background: #ffffff;
+    overflow: hidden;
+    touch-action: none;
+  }
+  #drawCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* Community Chat List */
+  .chat-feed {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    max-height: 280px;
+    overflow-y: auto;
+    display: grid;
+    gap: 8px;
+  }
+  .chat-msg {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(232, 194, 122, 0.16);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .chat-msg strong { color: var(--gold-bright); }
+  .chat-meta { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+  /* Sandbox Runner */
+  .runner {
+    position: fixed;
+    inset: 0;
+    z-index: 2100;
+    background: #000;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .runner-hud {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2200;
+    background: rgba(24, 6, 12, 0.88);
+    border: 1px solid var(--gold);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: 999px;
+    padding: 6px 12px;
+    display: flex;
+    gap: 6px;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .runner-hud.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -18px);
+  }
+  #sandboxFrame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+    transition: width 0.25s ease;
+  }
+  #sandboxFrame.mobile-width {
+    width: min(100%, 440px);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3000;
+    background: #2b0a14;
+    border: 1px solid var(--gold);
+    color: var(--gold-bright);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+    max-width: 90vw;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <header class="topbar">
+    <div class="top-row">
+      <div class="brand">НОВЫЙ HTML РЕДАКТОР</div>
+      <div class="status-pill" id="statusPill">Синтаксис: OK</div>
+    </div>
+
+    <div class="actions-bar">
+      <button class="btn gold" type="button" id="btnRun">▶ ЗАПУСТИТЬ</button>
+      <button class="btn" type="button" id="btnUpdateApp">
+        🔄 Обновить
+        <span class="update-dot" id="updateDot" title="Доступно обновление"></span>
+      </button>
+      <button class="btn" type="button" id="btnPhotoStudio">🖼 Фото-студия</button>
+      <button class="btn" type="button" id="btnCommunityChat">💬 Общение</button>
+      <button class="btn danger" type="button" id="btnClearCode">🧹 ОЧИСТИТЬ</button>
+      <button class="btn" type="button" id="btnOpen">📂 Открыть</button>
+      <button class="btn" type="button" id="btnSave">💾 Сохранить</button>
+      <button class="btn" type="button" id="btnCopy">📋 Копия</button>
+      <button class="btn" type="button" id="btnPaste">📥 Вставить</button>
+      <button class="btn" type="button" id="btnShare">📤 Поделиться</button>
+      <button class="btn" type="button" id="btnHistory">🕒 История (11)</button>
+      <button class="btn" type="button" id="btnFirebase">🔥 +Firebase</button>
+    </div>
+  </header>
+
+  <div class="mode-bar">
+    <button class="mode-btn active" type="button" id="modeCodeBtn">&lt;/&gt; Редактор кода (5 тапов = доска)</button>
+    <button class="mode-btn" type="button" id="modeVisualBtn">✨ Редактор страницы 100%</button>
+  </div>
+
+  <main class="workspace">
+    <!-- Режим 1: Код -->
+    <section id="codeView">
+      <div class="code-wrap" id="codeContainer">
+        <textarea id="codeInput" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Вставьте или напишите HTML-код здесь…"></textarea>
+      </div>
+      <div class="keybar" id="keybar">
+        <button class="kbtn" type="button" data-ins="<!DOCTYPE html>&#10;<html lang=&quot;ru&quot;>&#10;<head>&#10;  <meta charset=&quot;UTF-8&quot;>&#10;  <meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0, viewport-fit=cover&quot;>&#10;  <title>App</title>&#10;</head>&#10;<body>&#10;&#10;</body>&#10;</html>">HTML5</button>
+        <button class="kbtn" type="button" data-ins="<">&lt;</button>
+        <button class="kbtn" type="button" data-ins=">">&gt;</button>
+        <button class="kbtn" type="button" data-ins="/">/</button>
+        <button class="kbtn" type="button" data-ins="=">=</button>
+        <button class="kbtn" type="button" data-ins="{}">{}</button>
+        <button class="kbtn" type="button" data-ins="class=&quot;&quot;">class=""</button>
+        <button class="kbtn" type="button" data-ins="style=&quot;&quot;">style=""</button>
+        <button class="kbtn" type="button" data-ins="<script>&#10;&#10;</script>">&lt;script&gt;</button>
+        <button class="kbtn" type="button" data-ins="<style>&#10;&#10;</style>">&lt;style&gt;</button>
+      </div>
+    </section>
+
+    <!-- Режим 2: Визуальное редактирование страницы 100% (текст, фото, кнопка, фон) -->
+    <section id="pageEditView">
+      <div class="page-edit-bar">
+        <span>🎨 Фон страницы:</span>
+        <input type="color" id="pageBgColor" value="#1e060c">
+        <button class="btn" type="button" id="btnSyncFromCode">↻ Обновить превью</button>
+        <button class="btn gold" type="button" id="btnSaveVisualChanges">✓ Сохранить в код</button>
+      </div>
+      <div class="small" style="padding:0 4px">
+        Нажмите на любой текст, картинку, кнопку или фон на странице ниже, чтобы изменить его в открывшемся окне.
+      </div>
+      <div class="page-frame-box">
+        <iframe id="livePageFrame" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Скрытые input для файлов -->
+<input type="file" id="fileInput" accept=".html,.htm,text/html" hidden>
+<input type="file" id="photoFileInput" accept="image/*" hidden>
+
+<!-- Модальное окно: Редактирование выбранного элемента страницы на 100% -->
+<div class="modal" id="elementEditModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong style="color:var(--gold-bright)" id="elEditTitle">Редактирование элемента</strong>
+      <button class="btn" type="button" id="btnCloseElEdit">✕</button>
+    </div>
+
+    <div id="elTextGroup">
+      <label class="small">Текст элемента:</label>
+      <textarea id="elTextInput" style="min-height:80px"></textarea>
+    </div>
+
+    <div id="elLinkGroup" style="display:none">
+      <label class="small">Ссылка (href) для кнопки/ссылки:</label>
+      <input type="text" id="elHrefInput" placeholder="https://...">
+    </div>
+
+    <div id="elImgGroup" style="display:none">
+      <label class="small">Заменить картинку (URL или файл):</label>
+      <input type="text" id="elImgSrcInput" placeholder="https://... или data:image/...">
+      <button class="btn" type="button" id="btnReplaceElImgFile" style="margin-top:6px">📂 Выбрать фото с устройства</button>
+      <input type="file" id="elImgFileInput" accept="image/*" hidden>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div>
+        <label class="small">Цвет текста:</label>
+        <input type="color" id="elColorInput" value="#ffe6b3" style="width:100%;height:36px">
+      </div>
+      <div>
+        <label class="small">Цвет фона элемента:</label>
+        <input type="color" id="elBgInput" value="#7a1630" style="width:100%;height:36px">
+      </div>
+    </div>
+
+    <div>
+      <label class="small">Размер шрифта (px):</label>
+      <input type="range" id="elFontSizeInput" min="11" max="56" value="16">
+    </div>
+
+    <button class="btn gold" type="button" id="btnApplyElEdit">Применить изменения</button>
+  </div>
+</div>
+
+<!-- Модальное окно: Фото-студия (авто-улучшение + фильтры + поворот + текст) -->
+<div class="modal" id="photoModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong style="color:var(--gold-bright)">🖼 Фото-студия</strong>
+      <button class="btn" type="button" id="btnClosePhoto">✕</button>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn gold" type="button" id="btnPickPhoto">📂 Открыть фото</button>
+      <button class="btn" type="button" id="btnAutoEnhance">✨ Авто-улучшение</button>
+      <button class="btn" type="button" id="btnRotatePhoto">↻ Повернуть 90°</button>
+    </div>
+
+    <div class="filter-grid">
+      <button class="btn" type="button" data-pfilter="none">Обычный</button>
+      <button class="btn" type="button" data-pfilter="contrast(1.22) saturate(1.25)">Яркий</button>
+      <button class="btn" type="button" data-pfilter="sepia(0.45) contrast(1.1)">Бургунди/Тепло</button>
+      <button class="btn" type="button" data-pfilter="grayscale(1) contrast(1.25)">Ч/Б контраст</button>
+      <button class="btn" type="button" data-pfilter="brightness(1.15) saturate(1.3)">Светлый</button>
+      <button class="btn" type="button" data-pfilter="hue-rotate(25deg) saturate(1.2)">Кино</button>
+    </div>
+
+    <div>
+      <label class="small">Яркость: <span id="brightVal">100%</span></label>
+      <input type="range" id="photoBright" min="50" max="150" value="100">
+    </div>
+
+    <div style="display:flex;gap:6px">
+      <input type="text" id="photoCaptionInput" placeholder="Подпись на фото (необязательно)">
+      <button class="btn" type="button" id="btnAddPhotoCaption">Текст</button>
+    </div>
+
+    <div class="photo-stage-wrap">
+      <canvas id="photoCanvas"></canvas>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn gold" type="button" id="btnDownloadEditedPhoto">💾 Скачать PNG</button>
+      <button class="btn" type="button" id="btnInsertPhotoToEditor">📥 Вставить в код</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: Обновление приложения (короткое нажатие / долгий тап -> пароль 55555 -> HTML код) -->
+<div class="modal" id="updateModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong style="color:var(--gold-bright)">🔄 Обновление приложения</strong>
+      <button class="btn" type="button" id="btnCloseUpdate">✕</button>
+    </div>
+
+    <div id="updateUserSection">
+      <p class="small" id="updateInfoText">Проверка статуса обновления через Firebase…</p>
+      <button class="btn gold" type="button" id="btnApplyRemoteUpdate">⚡ Применить обновление сейчас</button>
+      <p class="small" style="margin-top:6px">Совет: нажмите и удерживайте кнопку «🔄 Обновить» дольше 650 мс, чтобы открыть вход администратора.</p>
+    </div>
+
+    <div id="updateAdminPassSection" style="display:none">
+      <label class="small">Пароль администратора:</label>
+      <input type="password" id="adminUpdatePassInput" placeholder="Введите пароль администратора">
+      <button class="btn gold" type="button" id="btnVerifyAdminPass">Войти в панель обновления</button>
+    </div>
+
+    <div id="updateAdminCodeSection" style="display:none">
+      <label class="small">Новый HTML-код для рассылки всем пользователям по ссылке:</label>
+      <textarea id="remoteUpdateHtmlArea" placeholder="Вставьте обновлённый HTML-код…"></textarea>
+      <button class="btn gold" type="button" id="btnPublishRemoteUpdate">🚀 Опубликовать обновление (включить красную точку у всех)</button>
+      <button class="btn" type="button" id="btnClearRemoteUpdate">Сбросить флаг обновления</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: Общение всех пользователей с файлом -->
+<div class="modal" id="chatModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong style="color:var(--gold-bright)">💬 Общение пользователей</strong>
+      <button class="btn" type="button" id="btnCloseChat">✕</button>
+    </div>
+
+    <input type="text" id="chatNickInput" placeholder="Ваше имя или никнейм">
+    <div class="chat-feed" id="chatFeed"></div>
+
+    <div style="display:flex;gap:6px">
+      <input type="text" id="chatMessageInput" placeholder="Напишите сообщение или вопрос…">
+      <button class="btn gold" type="button" id="btnSendChatMsg">Отправить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: История версий -->
+<div class="modal" id="historyModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong style="color:var(--gold-bright)">История версий (до 11)</strong>
+      <button class="btn" type="button" id="btnCloseHistory">✕</button>
+    </div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- Модальное окно: Резервная вставка для Safari -->
+<div class="modal" id="pasteModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong style="color:var(--gold-bright)">Вставка кода (Safari Fallback)</strong>
+      <button class="btn" type="button" id="btnClosePaste">✕</button>
+    </div>
+    <textarea id="pasteFallbackArea" placeholder="Удерживайте палец здесь и нажмите «Вставить»…"></textarea>
+    <button class="btn gold" type="button" id="btnApplyPaste">Применить в редактор</button>
+  </div>
+</div>
+
+<!-- Доска рисования по 5 тапам -->
+<div class="draw-modal" id="drawModal">
+  <div class="draw-bar">
+    <strong style="color:var(--gold-bright);font-size:14px">🎨 Доска рисования</strong>
+    <button class="btn" type="button" id="btnCloseDraw">✕ Закрыть</button>
+  </div>
+  <div class="draw-bar">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <input type="color" id="drawColor" value="#8f1d37" style="width:32px;height:30px;border:1px solid var(--gold);border-radius:8px;background:none;padding:0">
+      <input type="range" id="drawSize" min="2" max="28" value="5" style="width:76px;accent-color:var(--gold)">
+      <button class="btn" type="button" id="btnToolPen">✏️ Кисть</button>
+      <button class="btn" type="button" id="btnToolEraser">🧽 Ластик</button>
+      <button class="btn" type="button" id="btnDrawUndo">↩️</button>
+      <button class="btn danger" type="button" id="btnDrawClear">🧹 Очистить</button>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn gold" type="button" id="btnDrawSavePng">💾 PNG</button>
+      <button class="btn" type="button" id="btnDrawInsertHtml">📥 В код</button>
+    </div>
+  </div>
+  <div class="draw-bar" style="gap:6px">
+    <input type="text" id="drawTextInput" placeholder="Напишите текст для добавления на доску…" style="flex:1;min-width:0;border-radius:11px;border:1px solid var(--border);background:rgba(0,0,0,0.45);color:#fff;padding:8px 10px;font-size:13px;outline:none">
+    <button class="btn gold" type="button" id="btnAddDrawText">🔤 Текст на доску</button>
+  </div>
+  <div class="draw-canvas-wrap" id="drawCanvasWrap">
+    <canvas id="drawCanvas"></canvas>
+  </div>
+</div>
+
+<!-- Полноэкранный запуск в песочнице -->
+<div class="runner" id="runner">
+  <div class="runner-hud" id="runnerHud">
+    <button class="btn" type="button" id="btnExitRun">← Редактор</button>
+    <button class="btn" type="button" id="btnReloadRun">↻</button>
+    <button class="btn" type="button" id="btnToggleWidth">📱 440px / ПК</button>
+  </div>
+  <iframe id="sandboxFrame" sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-same-origin"></iframe>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot, collection, addDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDwGWAMY3ivKfZpZL087kB7tnj9GS3kCvY",
+  authDomain: "whatsapp-fc91e.firebaseapp.com",
+  projectId: "whatsapp-fc91e",
+  storageBucket: "whatsapp-fc91e.firebasestorage.app",
+  messagingSenderId: "245791575033",
+  appId: "1:245791575033:web:3255c5f20c3b3bddcf4b28",
+  measurementId: "G-M7YJSTX4EX"
+};
+
+let db = null;
+let cloudConnected = false;
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+  cloudConnected = true;
+} catch (e) {
+  cloudConnected = false;
+}
+
+const CODE_KEY = 'new_html_editor_code_v3';
+const HIST_KEY = 'new_html_editor_hist_v3';
+const DRAW_KEY = 'new_html_editor_draw_v3';
+const CHAT_KEY = 'new_html_editor_chat_v3';
+const NICK_KEY = 'new_html_editor_nick_v3';
+const APPLIED_UPD_KEY = 'new_html_editor_applied_upd_v3';
+const REMOTE_UPD_KEY = 'new_html_editor_remote_upd_v3';
+const ADMIN_PASS_CODE = '55555';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+function showToast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2400);
+}
+
+const codeInput = $('codeInput');
+const statusPill = $('statusPill');
+
+function checkSyntax() {
+  const src = codeInput.value;
+  const blocks = [
+    ...(src.match(/<script\b[^>]*>([\s\S]*?)<\/script>/gi) || []),
+    ...(src.match(/<style\b[^>]*>([\s\S]*?)<\/style>/gi) || [])
+  ];
+  let round = 0, curly = 0, square = 0;
+  for (const b of blocks) {
+    const inner = b.replace(/^<[^>]+>|<\/[^>]+>$/g, '');
+    for (let i = 0; i < inner.length; i++) {
+      const ch = inner[i];
+      if (ch === '(') round++; else if (ch === ')') round--;
+      else if (ch === '{') curly++; else if (ch === '}') curly--;
+      else if (ch === '[') square++; else if (ch === ']') square--;
+    }
+  }
+  if (round === 0 && curly === 0 && square === 0) {
+    statusPill.textContent = 'Синтаксис: OK';
+    statusPill.classList.remove('warn');
+  } else {
+    statusPill.textContent = `Скобки: ()${round} {}${curly} []${square}`;
+    statusPill.classList.add('warn');
+  }
+  try { localStorage.setItem(CODE_KEY, src); } catch (e) {}
+}
+codeInput.addEventListener('input', checkSyntax);
+
+function saveHistorySnapshot() {
+  const code = codeInput.value;
+  if (!code.trim()) return;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch (e) {}
+  if (list.length && list[0].code === code) return;
+  const now = new Date();
+  const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const sizeKb = (new Blob([code]).size / 1024).toFixed(1) + ' КБ';
+  list.unshift({ time, sizeKb, code });
+  if (list.length > 11) list = list.slice(0, 11);
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(list)); } catch (e) {}
+}
+
+function insertAtCursor(text) {
+  const start = codeInput.selectionStart ?? codeInput.value.length;
+  const end = codeInput.selectionEnd ?? codeInput.value.length;
+  const val = codeInput.value;
+  codeInput.value = val.slice(0, start) + text + val.slice(end);
+  codeInput.selectionStart = codeInput.selectionEnd = start + text.length;
+  codeInput.focus();
+  checkSyntax();
+}
+
+$('keybar').addEventListener('click', e => {
+  const btn = e.target.closest('.kbtn');
+  if (btn) insertAtCursor(btn.dataset.ins);
+});
+
+// Кнопка ОЧИСТИТЬ
+$('btnClearCode').addEventListener('click', () => {
+  saveHistorySnapshot();
+  codeInput.value = '';
+  checkSyntax();
+  showToast('Код очищен (сохранён в историю)');
+});
+
+// ================= РЕДАКТОР СТРАНИЦЫ 100% (ТЕКСТ, ФОТО, КНОПКА, ФОН) =================
+const modeCodeBtn = $('modeCodeBtn');
+const modeVisualBtn = $('modeVisualBtn');
+const codeView = $('codeView');
+const pageEditView = $('pageEditView');
+const livePageFrame = $('livePageFrame');
+const pageBgColor = $('pageBgColor');
+
+let activeEditableEl = null;
+
+function setEditorMode(mode) {
+  const isVisual = mode === 'visual';
+  modeCodeBtn.classList.toggle('active', !isVisual);
+  modeVisualBtn.classList.toggle('active', isVisual);
+  codeView.style.display = isVisual ? 'none' : 'flex';
+  pageEditView.style.display = isVisual ? 'flex' : 'none';
+  if (isVisual) renderVisualFrame();
+}
+
+modeCodeBtn.addEventListener('click', () => setEditorMode('code'));
+modeVisualBtn.addEventListener('click', () => setEditorMode('visual'));
+$('btnSyncFromCode').addEventListener('click', renderVisualFrame);
+
+function renderVisualFrame() {
+  const html = codeInput.value || '<!DOCTYPE html><html><body><p>Пустая страница</p></body></html>';
+  livePageFrame.srcdoc = html;
+}
+
+livePageFrame.addEventListener('load', () => {
+  try {
+    const doc = livePageFrame.contentDocument;
+    if (!doc || !doc.body) return;
+
+    const computedBg = livePageFrame.contentWindow.getComputedStyle(doc.body).backgroundColor;
+    const hex = rgbToHex(computedBg);
+    if (hex) pageBgColor.value = hex;
+
+    const styleTag = doc.createElement('style');
+    styleTag.textContent = `
+      * { cursor: pointer !important; }
+      [data-studio-hover="1"] { outline: 2px dashed #e8c27a !important; outline-offset: 2px; }
+    `;
+    doc.head.appendChild(styleTag);
+
+    doc.body.addEventListener('mouseover', e => {
+      e.stopPropagation();
+      doc.querySelectorAll('[data-studio-hover="1"]').forEach(n => n.removeAttribute('data-studio-hover'));
+      if (e.target && e.target !== doc.body && e.target !== doc.documentElement) {
+        e.target.setAttribute('data-studio-hover', '1');
+      }
+    }, true);
+
+    doc.body.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const target = (e.target && e.target !== doc.body && e.target !== doc.documentElement) ? e.target : doc.body;
+      openElementEditor(target);
+    }, true);
+  } catch (e) {}
+});
+
+pageBgColor.addEventListener('input', () => {
+  try {
+    const doc = livePageFrame.contentDocument;
+    if (doc && doc.body) {
+      doc.body.style.backgroundColor = pageBgColor.value;
+      doc.body.style.backgroundImage = 'none';
+    }
+  } catch (e) {}
+});
+
+function rgbToHex(rgb) {
+  const m = String(rgb || '').match(/\d+/g);
+  if (!m || m.length < 3) return null;
+  return '#' + [0, 1, 2].map(i => Number(m[i]).toString(16).padStart(2, '0')).join('');
+}
+
+function openElementEditor(el) {
+  activeEditableEl = el;
+  const tag = el.tagName.toLowerCase();
+  const isImg = tag === 'img';
+  const isLink = tag === 'a' || tag === 'button';
+
+  $('elEditTitle').textContent = `Редактирование <${tag}>`;
+  $('elTextGroup').style.display = isImg ? 'none' : 'block';
+  $('elLinkGroup').style.display = isLink ? 'block' : 'none';
+  $('elImgGroup').style.display = isImg ? 'block' : 'none';
+
+  if (!isImg) {
+    const directText = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+    $('elTextInput').value = directText || el.textContent.trim();
+  }
+  if (isLink) {
+    $('elHrefInput').value = el.getAttribute('href') || '';
+  }
+  if (isImg) {
+    $('elImgSrcInput').value = el.getAttribute('src') || '';
+  }
+
+  const cs = livePageFrame.contentWindow.getComputedStyle(el);
+  $('elColorInput').value = rgbToHex(cs.color) || '#ffe6b3';
+  $('elBgInput').value = rgbToHex(cs.backgroundColor) || '#7a1630';
+  $('elFontSizeInput').value = parseInt(cs.fontSize, 10) || 16;
+
+  $('elementEditModal').style.display = 'flex';
+}
+
+$('btnCloseElEdit').addEventListener('click', () => {
+  $('elementEditModal').style.display = 'none';
+});
+
+$('btnReplaceElImgFile').addEventListener('click', () => $('elImgFileInput').click());
+$('elImgFileInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { $('elImgSrcInput').value = r.result; };
+  r.readAsDataURL(f);
+  e.target.value = '';
+});
+
+$('btnApplyElEdit').addEventListener('click', () => {
+  if (!activeEditableEl) return;
+  const tag = activeEditableEl.tagName.toLowerCase();
+
+  if (tag === 'img') {
+    const newSrc = $('elImgSrcInput').value.trim();
+    if (newSrc) activeEditableEl.setAttribute('src', newSrc);
+  } else {
+    const newTxt = $('elTextInput').value;
+    const textNodes = Array.from(activeEditableEl.childNodes).filter(n => n.nodeType === 3);
+    if (textNodes.length && activeEditableEl.children.length > 0) {
+      textNodes[0].textContent = newTxt;
+    } else {
+      activeEditableEl.textContent = newTxt;
+    }
+  }
+
+  if (tag === 'a' || tag === 'button') {
+    const hrefVal = $('elHrefInput').value.trim();
+    if (hrefVal && tag === 'a') activeEditableEl.setAttribute('href', hrefVal);
+  }
+
+  activeEditableEl.style.color = $('elColorInput').value;
+  activeEditableEl.style.backgroundColor = $('elBgInput').value;
+  activeEditableEl.style.fontSize = $('elFontSizeInput').value + 'px';
+
+  $('elementEditModal').style.display = 'none';
+  showToast('Изменения применены к странице');
+});
+
+$('btnSaveVisualChanges').addEventListener('click', () => {
+  try {
+    const doc = livePageFrame.contentDocument;
+    if (!doc) return;
+    const clone = doc.documentElement.cloneNode(true);
+    clone.querySelectorAll('[data-studio-hover]').forEach(n => n.removeAttribute('data-studio-hover'));
+    const extraStyles = Array.from(clone.querySelectorAll('style')).filter(s => s.textContent.includes('data-studio-hover'));
+    extraStyles.forEach(s => s.remove());
+    saveHistorySnapshot();
+    codeInput.value = '<!DOCTYPE html>\n' + clone.outerHTML;
+    checkSyntax();
+    showToast('Страница сохранена в код!');
+  } catch (e) {
+    showToast('Не удалось прочитать рамку страницы');
+  }
+});
+
+// ================= ФОТО-СТУДИЯ (АВТО-УЛУЧШЕНИЕ + ФИЛЬТРЫ + ПОВОРОТ + ТЕКСТ) =================
+const photoCanvas = $('photoCanvas');
+const pctx = photoCanvas.getContext('2d');
+let rawPhotoImg = null;
+let photoAngle = 0;
+let photoFilterPreset = 'none';
+
+$('btnPhotoStudio').addEventListener('click', () => {
+  $('photoModal').style.display = 'flex';
+  if (!rawPhotoImg) {
+    photoCanvas.width = 320;
+    photoCanvas.height = 180;
+    pctx.fillStyle = '#240811';
+    pctx.fillRect(0, 0, 320, 180);
+    pctx.fillStyle = '#ffe6b3';
+    pctx.font = 'bold 15px sans-serif';
+    pctx.textAlign = 'center';
+    pctx.fillText('Нажмите «Открыть фото»', 160, 95);
+  }
+});
+$('btnClosePhoto').addEventListener('click', () => { $('photoModal').style.display = 'none'; });
+$('btnPickPhoto').addEventListener('click', () => $('photoFileInput').click());
+
+$('photoFileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      rawPhotoImg = img;
+      photoAngle = 0;
+      photoFilterPreset = 'none';
+      $('photoBright').value = 100;
+      $('brightVal').textContent = '100%';
+      renderPhotoCanvas();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+function renderPhotoCanvas() {
+  if (!rawPhotoImg) return;
+  const maxSide = 800;
+  let w = rawPhotoImg.width;
+  let h = rawPhotoImg.height;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  w = Math.round(w * scale);
+  h = Math.round(h * scale);
+
+  const swap = (photoAngle % 180) !== 0;
+  photoCanvas.width = swap ? h : w;
+  photoCanvas.height = swap ? w : h;
+
+  const brightPct = Number($('photoBright').value);
+  $('brightVal').textContent = brightPct + '%';
+
+  pctx.save();
+  pctx.filter = `${photoFilterPreset === 'none' ? '' : photoFilterPreset + ' '}brightness(${brightPct}%)`.trim();
+  pctx.translate(photoCanvas.width / 2, photoCanvas.height / 2);
+  pctx.rotate((photoAngle * Math.PI) / 180);
+  pctx.drawImage(rawPhotoImg, -w / 2, -h / 2, w, h);
+  pctx.restore();
+}
+
+$('btnAutoEnhance').addEventListener('click', () => {
+  if (!rawPhotoImg) return;
+  $('photoBright').value = 108;
+  photoFilterPreset = 'contrast(1.18) saturate(1.25)';
+  renderPhotoCanvas();
+  showToast('Применено авто-улучшение');
+});
+
+$('btnRotatePhoto').addEventListener('click', () => {
+  if (!rawPhotoImg) return;
+  photoAngle = (photoAngle + 90) % 360;
+  renderPhotoCanvas();
+});
+
+document.querySelectorAll('[data-pfilter]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    photoFilterPreset = btn.dataset.pfilter;
+    renderPhotoCanvas();
+  });
+});
+
+$('photoBright').addEventListener('input', renderPhotoCanvas);
+
+$('btnAddPhotoCaption').addEventListener('click', () => {
+  if (!rawPhotoImg) return;
+  const cap = $('photoCaptionInput').value.trim();
+  if (!cap) return;
+  const size = Math.max(20, Math.round(photoCanvas.width * 0.05));
+  pctx.save();
+  pctx.font = `800 ${size}px -apple-system, sans-serif`;
+  pctx.textAlign = 'center';
+  pctx.lineWidth = Math.max(3, Math.round(size * 0.14));
+  pctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  pctx.strokeText(cap, photoCanvas.width / 2, photoCanvas.height - size);
+  pctx.fillStyle = '#ffe6b3';
+  pctx.fillText(cap, photoCanvas.width / 2, photoCanvas.height - size);
+  pctx.restore();
+  $('photoCaptionInput').value = '';
+});
+
+$('btnDownloadEditedPhoto').addEventListener('click', () => {
+  const url = photoCanvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'edited_photo.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showToast('Фото сохранено в PNG');
+});
+
+$('btnInsertPhotoToEditor').addEventListener('click', () => {
+  const url = photoCanvas.toDataURL('image/jpeg', 0.88);
+  insertAtCursor(`\n<img src="${url}" alt="Фото" style="max-width:100%;border-radius:16px;">\n`);
+  $('photoModal').style.display = 'none';
+  showToast('Фото вставлено в код');
+});
+
+// ================= ОБНОВЛЕНИЕ ЧЕРЕЗ FIREBASE + ДОЛГИЙ ТАП (ПАРОЛЬ 55555) =================
+const updateDot = $('updateDot');
+let remoteUpdateDoc = null;
+let pressTimer = null;
+let longPressTriggered = false;
+
+try {
+  remoteUpdateDoc = JSON.parse(localStorage.getItem(REMOTE_UPD_KEY) || 'null');
+} catch (e) {}
+
+function refreshUpdateDot() {
+  const appliedId = localStorage.getItem(APPLIED_UPD_KEY) || '';
+  const hasUpdate = Boolean(remoteUpdateDoc && remoteUpdateDoc.id && remoteUpdateDoc.id !== appliedId && remoteUpdateDoc.html);
+  updateDot.classList.toggle('active', hasUpdate);
+  $('updateInfoText').textContent = hasUpdate
+    ? `Доступно новое обновление (${remoteUpdateDoc.updatedAt || 'сегодня'}). Нажмите кнопку ниже для применения.`
+    : (cloudConnected ? 'Подключено к Firebase (whatsapp-fc91e). Новых обновлений пока нет.' : 'Локальный режим. Новых обновлений нет.');
+}
+
+if (cloudConnected && db) {
+  try {
+    onSnapshot(doc(db, 'editor_meta', 'app_update'), snap => {
+      if (snap.exists()) {
+        remoteUpdateDoc = snap.data();
+        try { localStorage.setItem(REMOTE_UPD_KEY, JSON.stringify(remoteUpdateDoc)); } catch (e) {}
+        refreshUpdateDot();
+      }
+    }, () => {});
+  } catch (e) {}
+}
+refreshUpdateDot();
+
+function openUpdateModal(asAdminPrompt) {
+  $('updateModal').style.display = 'flex';
+  $('updateUserSection').style.display = asAdminPrompt ? 'none' : 'block';
+  $('updateAdminPassSection').style.display = asAdminPrompt ? 'block' : 'none';
+  $('updateAdminCodeSection').style.display = 'none';
+  $('adminUpdatePassInput').value = '';
+}
+
+const btnUpdateApp = $('btnUpdateApp');
+btnUpdateApp.addEventListener('pointerdown', () => {
+  longPressTriggered = false;
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => {
+    longPressTriggered = true;
+    openUpdateModal(true);
+  }, 650);
+});
+
+btnUpdateApp.addEventListener('pointerup', () => {
+  clearTimeout(pressTimer);
+  if (!longPressTriggered) {
+    openUpdateModal(false);
+  }
+});
+
+btnUpdateApp.addEventListener('pointercancel', () => {
+  clearTimeout(pressTimer);
+});
+
+$('btnCloseUpdate').addEventListener('click', () => {
+  $('updateModal').style.display = 'none';
+});
+
+$('btnApplyRemoteUpdate').addEventListener('click', () => {
+  if (!remoteUpdateDoc || !remoteUpdateDoc.html) {
+    showToast('Обновлений пока нет');
+    return;
+  }
+  saveHistorySnapshot();
+  codeInput.value = remoteUpdateDoc.html;
+  checkSyntax();
+  try { localStorage.setItem(APPLIED_UPD_KEY, remoteUpdateDoc.id || ''); } catch (e) {}
+  refreshUpdateDot();
+  $('updateModal').style.display = 'none';
+  showToast('Обновление установлено!');
+});
+
+$('btnVerifyAdminPass').addEventListener('click', () => {
+  if ($('adminUpdatePassInput').value.trim() === ADMIN_PASS_CODE) {
+    $('updateAdminPassSection').style.display = 'none';
+    $('updateAdminCodeSection').style.display = 'block';
+    $('remoteUpdateHtmlArea').value = (remoteUpdateDoc && remoteUpdateDoc.html) ? remoteUpdateDoc.html : codeInput.value;
+  } else {
+    showToast('Неверный пароль администратора');
+  }
+});
+
+$('btnPublishRemoteUpdate').addEventListener('click', async () => {
+  const newHtml = $('remoteUpdateHtmlArea').value;
+  if (!newHtml.trim()) {
+    showToast('Введите HTML-код обновления');
+    return;
+  }
+  const payload = {
+    id: 'upd_' + Date.now(),
+    html: newHtml,
+    updatedAt: new Date().toLocaleString('ru-RU')
+  };
+  remoteUpdateDoc = payload;
+  try {
+    localStorage.setItem(REMOTE_UPD_KEY, JSON.stringify(payload));
+    localStorage.setItem(APPLIED_UPD_KEY, payload.id);
+  } catch (e) {}
+  if (cloudConnected && db) {
+    try { await setDoc(doc(db, 'editor_meta', 'app_update'), payload); } catch (e) {}
+  }
+  refreshUpdateDot();
+  $('updateModal').style.display = 'none';
+  showToast('Обновление опубликовано! У всех появится красная точка.');
+});
+
+$('btnClearRemoteUpdate').addEventListener('click', async () => {
+  const payload = { id: '', html: '', updatedAt: '' };
+  remoteUpdateDoc = payload;
+  try { localStorage.setItem(REMOTE_UPD_KEY, JSON.stringify(payload)); } catch (e) {}
+  if (cloudConnected && db) {
+    try { await setDoc(doc(db, 'editor_meta', 'app_update'), payload); } catch (e) {}
+  }
+  refreshUpdateDot();
+  showToast('Флаг обновления сброшен');
+});
+
+// ================= ОБЩЕНИЕ ПОЛЬЗОВАТЕЛЕЙ ФАЙЛА =================
+let chatMessages = [];
+try { chatMessages = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]'); } catch (e) {}
+$('chatNickInput').value = localStorage.getItem(NICK_KEY) || 'Участник';
+
+function renderChatFeed() {
+  const feed = $('chatFeed');
+  if (!chatMessages.length) {
+    feed.innerHTML = '<div class="small" style="text-align:center">Сообщений пока нет. Напишите первым!</div>';
+    return;
+  }
+  feed.innerHTML = chatMessages.map(m => `
+    <div class="chat-msg">
+      <strong>${esc(m.nick || 'Участник')}:</strong> ${esc(m.text)}
+      <div class="chat-meta">${esc(m.time || '')}</div>
+    </div>
+  `).join('');
+  feed.scrollTop = feed.scrollHeight;
+}
+
+if (cloudConnected && db) {
+  try {
+    onSnapshot(query(collection(db, 'editor_community_chat'), orderBy('ts', 'asc'), limit(80)), snap => {
+      const list = [];
+      snap.forEach(d => list.push(d.data()));
+      if (list.length) {
+        chatMessages = list;
+        try { localStorage.setItem(CHAT_KEY, JSON.stringify(chatMessages)); } catch (e) {}
+        renderChatFeed();
+      }
+    }, () => {});
+  } catch (e) {}
+}
+
+$('btnCommunityChat').addEventListener('click', () => {
+  renderChatFeed();
+  $('chatModal').style.display = 'flex';
+});
+$('btnCloseChat').addEventListener('click', () => {
+  $('chatModal').style.display = 'none';
+});
+
+$('btnSendChatMsg').addEventListener('click', async () => {
+  const nick = ($('chatNickInput').value || '').trim() || 'Участник';
+  const text = ($('chatMessageInput').value || '').trim();
+  if (!text) return;
+  try { localStorage.setItem(NICK_KEY, nick); } catch (e) {}
+  const msg = {
+    nick,
+    text,
+    time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+    ts: Date.now()
+  };
+  chatMessages.push(msg);
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify(chatMessages)); } catch (e) {}
+  $('chatMessageInput').value = '';
+  renderChatFeed();
+  if (cloudConnected && db) {
+    try { await addDoc(collection(db, 'editor_community_chat'), msg); } catch (e) {}
+  }
+});
+
+// ================= ОСТАЛЬНЫЕ ИНСТРУМЕНТЫ РЕДАКТОРА =================
+const runner = $('runner');
+const runnerHud = $('runnerHud');
+const sandboxFrame = $('sandboxFrame');
+let activeBlobUrl = null;
+let hudTimer = null;
+
+function showHudTemporarily() {
+  runnerHud.classList.remove('hidden');
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => runnerHud.classList.add('hidden'), 2000);
+}
+
+$('btnRun').addEventListener('click', () => {
+  saveHistorySnapshot();
+  if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+  const blob = new Blob([codeInput.value], { type: 'text/html;charset=utf-8' });
+  activeBlobUrl = URL.createObjectURL(blob);
+  sandboxFrame.src = activeBlobUrl;
+  runner.style.display = 'flex';
+  showHudTemporarily();
+});
+$('btnReloadRun').addEventListener('click', () => {
+  if (activeBlobUrl) sandboxFrame.src = activeBlobUrl;
+  showHudTemporarily();
+});
+$('btnToggleWidth').addEventListener('click', () => {
+  sandboxFrame.classList.toggle('mobile-width');
+  showHudTemporarily();
+});
+$('btnExitRun').addEventListener('click', () => {
+  runner.style.display = 'none';
+  sandboxFrame.src = 'about:blank';
+  if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
+});
+
+let lastRunnerTap = 0;
+runner.addEventListener('pointerdown', () => {
+  const now = Date.now();
+  if (now - lastRunnerTap < 320) showHudTemporarily();
+  lastRunnerTap = now;
+});
+sandboxFrame.addEventListener('load', () => {
+  try {
+    let fTap = 0;
+    sandboxFrame.contentWindow.document.addEventListener('pointerdown', () => {
+      const now = Date.now();
+      if (now - fTap < 320) showHudTemporarily();
+      fTap = now;
+    });
+  } catch (e) {}
+});
+
+$('btnOpen').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    codeInput.value = r.result;
+    checkSyntax();
+    saveHistorySnapshot();
+  };
+  r.readAsText(file);
+  e.target.value = '';
+});
+
+$('btnSave').addEventListener('click', () => {
+  saveHistorySnapshot();
+  const blob = new Blob([codeInput.value], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'НОВЫЙ HTML РЕДАКТОР.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+});
+
+$('btnCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(codeInput.value);
+    showToast('Код скопирован');
+  } catch (e) {
+    codeInput.select();
+    document.execCommand('copy');
+    showToast('Код выделен/скопирован');
+  }
+});
+
+$('btnPaste').addEventListener('click', async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) { codeInput.value = t; checkSyntax(); showToast('Код вставлен'); return; }
+  } catch (e) {}
+  $('pasteFallbackArea').value = '';
+  $('pasteModal').style.display = 'flex';
+});
+$('btnClosePaste').addEventListener('click', () => { $('pasteModal').style.display = 'none'; });
+$('btnApplyPaste').addEventListener('click', () => {
+  codeInput.value = $('pasteFallbackArea').value;
+  $('pasteModal').style.display = 'none';
+  checkSyntax();
+});
+
+$('btnShare').addEventListener('click', async () => {
+  const file = new File([codeInput.value], 'НОВЫЙ HTML РЕДАКТОР.html', { type: 'text/html' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'НОВЫЙ HTML РЕДАКТОР.html' }); return; } catch (e) {}
+  }
+  $('btnSave').click();
+});
+
+$('btnHistory').addEventListener('click', () => {
+  const box = $('historyList');
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch (e) {}
+  box.innerHTML = list.length ? '' : '<div class="small">История пока пуста.</div>';
+  list.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid var(--border);font-size:12px';
+    row.innerHTML = `<div><strong>#${idx + 1} · ${esc(item.time)}</strong><br><span class="small">Размер: ${esc(item.sizeKb)}</span></div><button class="btn gold" type="button">Вернуть</button>`;
+    row.querySelector('button').addEventListener('click', () => {
+      codeInput.value = item.code;
+      checkSyntax();
+      $('historyModal').style.display = 'none';
+    });
+    box.appendChild(row);
+  });
+  $('historyModal').style.display = 'flex';
+});
+$('btnCloseHistory').addEventListener('click', () => { $('historyModal').style.display = 'none'; });
+
+$('btnFirebase').addEventListener('click', () => {
+  insertAtCursor(`\n<script type="module">\n  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";\n  import { getFirestore } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";\n\n  const firebaseConfig = {\n    apiKey: "AIzaSyDwGWAMY3ivKfZpZL087kB7tnj9GS3kCvY",\n    authDomain: "whatsapp-fc91e.firebaseapp.com",\n    projectId: "whatsapp-fc91e",\n    storageBucket: "whatsapp-fc91e.firebasestorage.app",\n    messagingSenderId: "245791575033",\n    appId: "1:245791575033:web:3255c5f20c3b3bddcf4b28",\n    measurementId: "G-M7YJSTX4EX"\n  };\n\n  const app = initializeApp(firebaseConfig);\n  const db = getFirestore(app);\n<\/script>\n`);
+});
+
+// 5 нажатий на контейнере кода -> доска рисования
+let codeContainerTaps = 0;
+let codeContainerTimer = null;
+$('codeContainer').addEventListener('pointerdown', () => {
+  codeContainerTaps++;
+  clearTimeout(codeContainerTimer);
+  codeContainerTimer = setTimeout(() => { codeContainerTaps = 0; }, 1600);
+  if (codeContainerTaps >= 5) {
+    codeContainerTaps = 0;
+    openDrawBoard();
+  }
+});
+
+const drawModal = $('drawModal');
+const drawCanvasWrap = $('drawCanvasWrap');
+const drawCanvas = $('drawCanvas');
+const dctx = drawCanvas.getContext('2d');
+let drawTool = 'pen';
+let isDrawing = false;
+let drawHistory = [];
+let drawTextY = 54;
+
+function pushDrawState() {
+  try {
+    const url = drawCanvas.toDataURL('image/png');
+    drawHistory.push(url);
+    if (drawHistory.length > 20) drawHistory.shift();
+    localStorage.setItem(DRAW_KEY, url);
+  } catch (e) {}
+}
+
+function resizeDrawCanvas(restoreUrl) {
+  const rect = drawCanvasWrap.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(280, Math.floor(rect.width * dpr));
+  const h = Math.max(280, Math.floor(rect.height * dpr));
+  drawCanvas.width = w;
+  drawCanvas.height = h;
+  dctx.setTransform(1, 0, 0, 1, 0, 0);
+  dctx.scale(dpr, dpr);
+  dctx.fillStyle = '#ffffff';
+  dctx.fillRect(0, 0, rect.width, rect.height);
+  if (restoreUrl) {
+    const img = new Image();
+    img.onload = () => dctx.drawImage(img, 0, 0, rect.width, rect.height);
+    img.src = restoreUrl;
+  }
+}
+
+function openDrawBoard() {
+  drawModal.style.display = 'flex';
+  const savedDraw = localStorage.getItem(DRAW_KEY);
+  requestAnimationFrame(() => {
+    resizeDrawCanvas(savedDraw || null);
+    if (!drawHistory.length) pushDrawState();
+  });
+}
+
+$('btnCloseDraw').addEventListener('click', () => { drawModal.style.display = 'none'; });
+$('btnToolPen').addEventListener('click', () => { drawTool = 'pen'; });
+$('btnToolEraser').addEventListener('click', () => { drawTool = 'eraser'; });
+
+function getDrawPos(e) {
+  const r = drawCanvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+drawCanvas.addEventListener('pointerdown', e => {
+  isDrawing = true;
+  drawCanvas.setPointerCapture(e.pointerId);
+  const p = getDrawPos(e);
+  dctx.beginPath();
+  dctx.moveTo(p.x, p.y);
+  dctx.lineCap = 'round';
+  dctx.lineJoin = 'round';
+  dctx.lineWidth = Number($('drawSize').value);
+  dctx.strokeStyle = drawTool === 'eraser' ? '#ffffff' : $('drawColor').value;
+});
+drawCanvas.addEventListener('pointermove', e => {
+  if (!isDrawing) return;
+  const p = getDrawPos(e);
+  dctx.lineTo(p.x, p.y);
+  dctx.stroke();
+});
+function stopDraw() {
+  if (!isDrawing) return;
+  isDrawing = false;
+  dctx.closePath();
+  pushDrawState();
+}
+drawCanvas.addEventListener('pointerup', stopDraw);
+drawCanvas.addEventListener('pointercancel', stopDraw);
+
+$('btnAddDrawText').addEventListener('click', () => {
+  const t = $('drawTextInput').value.trim();
+  if (!t) return;
+  const fs = Math.max(18, Number($('drawSize').value) * 3);
+  dctx.save();
+  dctx.font = `700 ${fs}px -apple-system, sans-serif`;
+  dctx.fillStyle = $('drawColor').value;
+  dctx.fillText(t, 20, drawTextY);
+  dctx.restore();
+  drawTextY += fs + 14;
+  if (drawTextY > drawCanvasWrap.clientHeight - 30) drawTextY = 54;
+  $('drawTextInput').value = '';
+  pushDrawState();
+});
+
+$('btnDrawUndo').addEventListener('click', () => {
+  if (drawHistory.length <= 1) return;
+  drawHistory.pop();
+  const prev = drawHistory[drawHistory.length - 1];
+  resizeDrawCanvas(prev);
+  try { localStorage.setItem(DRAW_KEY, prev); } catch (e) {}
+});
+
+$('btnDrawClear').addEventListener('click', () => {
+  resizeDrawCanvas(null);
+  drawTextY = 54;
+  pushDrawState();
+});
+
+$('btnDrawSavePng').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = drawCanvas.toDataURL('image/png');
+  a.download = 'sketch_board.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+$('btnDrawInsertHtml').addEventListener('click', () => {
+  insertAtCursor(`\n<img src="${drawCanvas.toDataURL('image/png')}" alt="Рисунок" style="max-width:100%;border-radius:16px;">\n`);
+  drawModal.style.display = 'none';
+});
+
+const savedCode = localStorage.getItem(CODE_KEY);
+if (savedCode !== null) {
+  codeInput.value = savedCode;
+} else {
+  codeInput.value = `<!DOCTYPE html>\n<html lang="ru">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">\n  <title>Моя страница</title>\n  <style>\n    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #1e060c; color: #ffe6b3; font-family: -apple-system, sans-serif; }\n    .card { padding: 24px; border-radius: 22px; border: 1px solid #e8c27a; background: rgba(255,255,255,0.06); text-align: center; max-width: 360px; }\n    .btn { display: inline-block; margin-top: 12px; padding: 10px 18px; border-radius: 12px; background: #8f1d37; color: #ffe6b3; text-decoration: none; font-weight: 700; }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>Добро пожаловать</h1>\n    <p>Переключитесь в «Редактор страницы 100%» и нажмите на любой элемент.</p>\n    <a class="btn" href="https://example.com">Кнопка-ссылка</a>\n  </div>\n</body>\n</html>`;
+}
+checkSyntax();
+</script>
+</body>
+</html>
